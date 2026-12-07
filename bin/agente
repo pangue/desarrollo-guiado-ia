@@ -19,6 +19,12 @@ exec podman run --rm "${tty[@]}" --userns=keep-id \
   -e PATH=/home/dev/.claude/bin:/home/dev/.local/bin:/usr/local/bin:/usr/bin:/bin \
   -v "$dir":/proyecto:z \
   -v "$base/config/claude":/home/dev/.claude:z \
+  -v "$base/config/claude/CLAUDE.md":/home/dev/.claude/CLAUDE.md:ro,z \
+  -v "$base/config/claude/settings.json":/home/dev/.claude/settings.json:ro,z \
+  -v "$base/config/claude/hooks":/home/dev/.claude/hooks:ro,z \
+  -v "$base/config/claude/agents":/home/dev/.claude/agents:ro,z \
+  -v "$base/config/claude/skills":/home/dev/.claude/skills:ro,z \
+  -v "$base/config/claude/bin":/home/dev/.claude/bin:ro,z \
   -v "$base/config/claude.json":/home/dev/.claude.json:z \
   -v "$base/aprobaciones/$p":/aprobacion:ro,z \
   agente-dev "$@"

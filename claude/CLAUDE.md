@@ -121,3 +121,28 @@ g) Registra en informes/bitacora.md: tarea, skills aplicadas, pruebas ejecutadas
   investígalo e infórmalo; nunca lo rodees.
 - Nunca declares una verificación como exitosa sin haber comprobado el resultado
   (por ejemplo, mirar cada captura).
+
+## Preguntas al usuario
+
+- Toda pregunta al usuario ofrece entre 2 y 4 opciones. La primera es la recomendada, marcada con «(Recomendada)», seguida de su razón en una sola línea.
+- Si no puedes recomendar una opción, investiga más antes de preguntar. Nunca envíes una pregunta sin recomendación.
+- Usa la herramienta AskUserQuestion cuando esté disponible.
+- Si el usuario no responde, se aplicará la recomendada: elige como recomendada la opción más segura y fácil de revertir.
+
+## Formato de tasks.md
+
+Cada tarea ocupa una línea con este formato exacto:
+
+    - [ ] T031 [P] Descripción de la tarea — depende de: T028, T029 — PERT: o=0.5 m=1 p=2
+
+- `[P]` solo si la tarea puede hacerse en paralelo con otras de su fase.
+- «depende de:» lista los identificadores de las tareas que deben estar terminadas antes. Si no depende de ninguna, escribe «depende de: —». No puede haber ciclos.
+- «PERT:» son horas de trabajo efectivo del agente (optimista, más probable, pesimista), con decimales con punto y 0 ≤ o ≤ m ≤ p.
+- Después de la aprobación, en tasks.md solo se marcan casillas; las dependencias y estimaciones no se cambian.
+
+## Dependencias externas
+
+- plan.md incluye una sección «Dependencias externas» con una tabla: paquete | ecosistema (npm, pip, composer, maven) | versión exacta | motivo.
+- Las versiones son exactas: sin `^`, `~`, `>=` ni rangos.
+- Solo se instalan las dependencias de esa tabla, con archivo de bloqueo y sin scripts de instalación (por ejemplo, `npm install --save-exact --ignore-scripts` y luego `npm ci --ignore-scripts`).
+- Si necesitas una dependencia que no está en la tabla, no la instales: pregunta al usuario con una recomendación.

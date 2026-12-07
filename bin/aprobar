@@ -8,6 +8,10 @@ dir="$HOME/workspace-ia/proyectos/$p"
     echo "⚠  Falta informes/evaluacion.md: el plan debe pasar primero por la evaluación."
     exit 1
 }
+"$HOME/workspace-ia/config/claude/bin/validar-plan" "$dir" || {
+    echo "❌ Corrige el plan antes de aprobarlo."
+    exit 1
+}
 huella=$("$HOME/workspace-ia/config/claude/bin/huella-plan" "$dir") || { echo "❌ No hay artefactos que aprobar (specs/ o prototipo/)."; exit 1; }
 mkdir -p "$HOME/workspace-ia/aprobaciones/$p"
 printf 'huella=%s\nfecha=%s\n' "$huella" "$(date '+%Y-%m-%d %H:%M')" \

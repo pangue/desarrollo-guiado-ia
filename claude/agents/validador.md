@@ -18,3 +18,8 @@ Entrega:
 - Veredicto: APROBADO o RECHAZADO.
 - Tabla: requisito | prueba | resultado.
 - Si es RECHAZADO: causa exacta (archivo:línea) y qué falta.
+
+## Validación automática obligatoria
+
+Antes de emitir tu veredicto, ejecuta `validar-plan /proyecto` e incluye su salida completa en tu informe.
+Si termina con ❌, el plan está RECHAZADO: lista cada problema que informó y no lo des por válido aunque el resto esté bien.

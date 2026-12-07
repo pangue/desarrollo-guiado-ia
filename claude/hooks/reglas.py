@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 
 PROYECTO = os.environ.get("REGLAS_PROYECTO", "/proyecto")
 APROBACION = os.environ.get("REGLAS_APROBACION", "/aprobacion/aprobado.txt")
-INFORMES = r"informes/(revision|evaluacion|verificacion-manual)"
+INFORMES = r"informes/(revision|evaluacion|verificacion-manual|decisiones|tiempos)"
 PROTEGIDO = re.compile(r"(^|/)" + INFORMES + r"[^/]*$")
 PLAN = re.compile(r"(^|/)(specs|prototipo)/")
 TAREAS = re.compile(r"(^|/)specs/[^/]+/tasks\.md$")

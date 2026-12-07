@@ -25,5 +25,7 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 RUN uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
 RUN npm install -g playwright && playwright install chromium
 
+RUN python3 -m pip install --user --no-cache-dir --break-system-packages claude-agent-sdk==0.2.190
+
 WORKDIR /proyecto
 CMD ["bash"]

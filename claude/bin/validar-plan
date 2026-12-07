@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Valida tasks.md y plan.md de un proyecto: formato de tareas, dependencias,
+ciclos, estimaciones PERT y dependencias externas con versión exacta.
+Uso: validar-plan [carpeta-del-proyecto]   (por defecto /proyecto)"""
+import re, sys
+from pathlib import Path
+
+raiz = Path(sys.argv[1] if len(sys.argv) > 1 else "/proyecto")
+errores = []
+LINEA = re.compile(r"^\s*- \[[ xX]\] (T\d{3})\b(.*)$")
+NUM = r"(\d+(?:\.\d+)?)"
+FORMATO = re.compile(
+    r"[—–-]+\s*depende de:\s*(—|–|-|T\d{3}(?:\s*,\s*T\d{3})*)\s*[—–-]+\s*"
+    r"PERT:\s*o=" + NUM + r"\s+m=" + NUM + r"\s+p=" + NUM + r"\s*$")
+VERSION = re.compile(r"\d+(\.\d+)*([-+][0-9A-Za-z.]+)?")
+
+archivos = sorted(raiz.glob("specs/*/tasks.md"))
+if not archivos:
+    print(f"❌ No hay specs/*/tasks.md en {raiz}")
+    sys.exit(1)
+
+total = 0
+for tareas in archivos:
+    rel = tareas.relative_to(raiz)
+    deps = {}
+    for n, linea in enumerate(tareas.read_text().splitlines(), 1):
+        mt = LINEA.match(linea)
+        if not mt:
+            continue
+        tid, resto = mt.groups()
+        if tid in deps:
+            errores.append(f"{rel}:{n}: {tid} está duplicada")
+        mf = FORMATO.search(resto)
+        if not mf:
+            errores.append(f"{rel}:{n}: {tid} no tiene el formato «— depende de: … — PERT: o=… m=… p=…»")
+            deps[tid] = []
+            continue
+        d, o, m, p = mf.groups()
+        if not (0 <= float(o) <= float(m) <= float(p)):
+            errores.append(f"{rel}:{n}: {tid} tiene PERT inválido (debe cumplir 0 ≤ o ≤ m ≤ p)")
+        deps[tid] = [] if d in ("—", "–", "-") else [x.strip() for x in d.split(",")]
+    if not deps:
+        errores.append(f"{rel}: no contiene tareas")
+    total += len(deps)
+    for t, ds in deps.items():
+        for d in ds:
+            if d == t:
+                errores.append(f"{rel}: {t} depende de sí misma")
+            elif d not in deps:
+                errores.append(f"{rel}: {t} depende de {d}, que no existe")
+    estado = {}
+    def visitar(t, camino):
+        if estado.get(t) == 1:
+            ciclo = camino[camino.index(t):] + [t]
+            errores.append(f"{rel}: ciclo de dependencias: {' → '.join(ciclo)}")
+            return
+        if estado.get(t) == 2:
+            return
+        estado[t] = 1
+        for d in deps.get(t, []):
+            if d in deps and d != t:
+                visitar(d, camino + [t])
+        estado[t] = 2
+    for t in deps:
+        visitar(t, [])
+
+    plan = tareas.parent / "plan.md"
+    prel = plan.relative_to(raiz)
+    if not plan.exists():
+        errores.append(f"{prel}: no existe")
+        continue
+    sec = re.search(r"^#+\s*Dependencias externas\s*$(.*?)(?=^#+\s|\Z)", plan.read_text(), re.M | re.S | re.I)
+    if not sec:
+        errores.append(f"{prel}: falta la sección «Dependencias externas»")
+        continue
+    filas = [f for f in sec.group(1).splitlines()
+             if f.strip().startswith("|") and not re.fullmatch(r"\s*\|[\s:|-]+\|\s*", f)]
+    datos = filas[1:]
+    if not datos and "ninguna" not in sec.group(1).lower():
+        errores.append(f"{prel}: la tabla de dependencias externas está vacía (escribe «Ninguna» si no hay)")
+    for f in datos:
+        celdas = [c.strip().strip("`") for c in f.strip().strip("|").split("|")]
+        if len(celdas) < 4:
+            errores.append(f"{prel}: fila incompleta (paquete | ecosistema | versión | motivo): {f.strip()}")
+        elif not VERSION.fullmatch(celdas[2]):
+            errores.append(f"{prel}: «{celdas[0]}» no tiene versión exacta: {celdas[2]}")
+
+if errores:
+    print(f"❌ El plan no es válido ({len(dict.fromkeys(errores))} problemas):")
+    for e in dict.fromkeys(errores):
+        print(f"   - {e}")
+    sys.exit(1)
+print(f"✅ Plan válido: {total} tareas, sin ciclos, PERT y dependencias externas correctos.")
