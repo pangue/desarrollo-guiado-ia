@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Aprueba el plan de un proyecto (solo el usuario lo ejecuta, fuera del contenedor).
+set -euo pipefail
+p="${1:?Uso: aprobar <proyecto>}"
+dir="$HOME/workspace-ia/proyectos/$p"
+[ -d "$dir" ] || { echo "❌ No existe el proyecto: $dir"; exit 1; }
+[ -f "$dir/informes/evaluacion.md" ] || {
+    echo "⚠  Falta informes/evaluacion.md: el plan debe pasar primero por la evaluación."
+    exit 1
+}
+huella=$("$HOME/workspace-ia/config/claude/bin/huella-plan" "$dir") || { echo "❌ No hay artefactos que aprobar (specs/ o prototipo/)."; exit 1; }
+mkdir -p "$HOME/workspace-ia/aprobaciones/$p"
+printf 'huella=%s\nfecha=%s\n' "$huella" "$(date '+%Y-%m-%d %H:%M')" \
+    > "$HOME/workspace-ia/aprobaciones/$p/aprobado.txt"
+echo "✅ Proyecto '$p' aprobado (huella ${huella:0:12}…)."

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Genera la carpeta de entrega y el ZIP de un proyecto desde una etiqueta de Git.
+set -euo pipefail
+p="${1:?Uso: entregar <proyecto> <versión>}"
+v="${2:?Uso: entregar <proyecto> <versión>}"
+dir="$HOME/workspace-ia/proyectos/$p"
+base="$HOME/workspace-ia/entregas"
+dest="$base/$p-$v"
+cd "$dir"
+git rev-parse -q --verify "refs/tags/$v" >/dev/null || { echo "❌ No existe la etiqueta $v en $p"; exit 1; }
+for f in entrega.txt LEEME.md; do
+  git cat-file -e "$v:$f" 2>/dev/null || { echo "❌ La versión $v no contiene $f"; exit 1; }
+done
+mapfile -t rutas < <(git show "$v:entrega.txt" | grep -vE '^[[:space:]]*(#|$)')
+[ ${#rutas[@]} -gt 0 ] || { echo "❌ entrega.txt está vacío"; exit 1; }
+rm -rf "$dest" && mkdir -p "$dest"
+git archive "$v" "${rutas[@]}" LEEME.md | tar -x -C "$dest"
+faltan=0
+while IFS= read -r js; do
+  d=$(dirname "$js")
+  while IFS= read -r m; do
+    [ -f "$d/$m" ] || { echo "FALTA: $m (importado en ${js#$dest/})"; faltan=1; }
+  done < <(grep -oE "from ['\"]\.{1,2}/[^'\"]+['\"]" "$js" | sed -E "s/from ['\"]//; s/['\"]$//")
+done < <(find "$dest" -name '*.js' -o -name '*.mjs')
+while IFS= read -r html; do
+  d=$(dirname "$html")
+  while IFS= read -r r; do
+    [ -f "$d/$r" ] || { echo "FALTA: $r (referenciado en ${html#$dest/})"; faltan=1; }
+  done < <(grep -oE '(href|src)="[^"#:?]+"' "$html" | sed -E 's/(href|src)="//; s/"$//')
+done < <(find "$dest" -name '*.html')
+[ $faltan -eq 0 ] || { echo "❌ La entrega está incompleta."; exit 1; }
+(cd "$base" && rm -f "$p-$v.zip" && zip -qr "$p-$v.zip" "$p-$v")
+echo "✅ Entrega generada: $dest"
+echo "   ZIP: $base/$p-$v.zip ($(du -h "$base/$p-$v.zip" | cut -f1))"
+echo "   Archivos: $(find "$dest" -type f | wc -l)"

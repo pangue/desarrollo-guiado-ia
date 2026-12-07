@@ -1,0 +1,29 @@
+FROM registry.fedoraproject.org/fedora:44
+
+RUN dnf -y install git curl which procps-ng findutils ripgrep \
+      nodejs npm \
+      php-cli php-pdo php-mysqlnd php-mbstring php-xml php-intl php-zip composer \
+      python3 python3-pip uv \
+      java-25-openjdk-devel maven \
+    && dnf clean all
+
+# Librerías que necesita Chromium (Playwright)
+RUN dnf -y install nss atk at-spi2-atk cups-libs libdrm libxkbcommon \
+      mesa-libgbm alsa-lib pango libXcomposite libXdamage libXrandr libXfixes \
+    && dnf clean all
+
+ARG UID=1000
+RUN useradd -m -u ${UID} -s /bin/bash dev
+
+USER dev
+WORKDIR /home/dev
+ENV PATH="/home/dev/.local/bin:${PATH}" \
+    NPM_CONFIG_PREFIX=/home/dev/.local \
+    DISABLE_AUTOUPDATER=1
+
+RUN curl -fsSL https://claude.ai/install.sh | bash
+RUN uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
+RUN npm install -g playwright && playwright install chromium
+
+WORKDIR /proyecto
+CMD ["bash"]

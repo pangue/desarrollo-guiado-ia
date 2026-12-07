@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Calcula la huella (SHA-256) de los artefactos aprobables del proyecto.
+set -euo pipefail
+cd "${1:-.}"
+dirs=()
+for d in specs prototipo; do
+    [ -d "$d" ] && dirs+=("$d")
+done
+if [ ${#dirs[@]} -eq 0 ]; then
+    echo "SIN_ARTEFACTOS"
+    exit 1
+fi
+# Las casillas de avance ([ ] / [x]) no forman parte del plan: se normalizan.
+find "${dirs[@]}" -type f | LC_ALL=C sort | while IFS= read -r f; do
+    printf '%s  ' "$f"
+    sed 's/^\([[:space:]]*- \)\[[xX]\]/\1[ ]/' "$f" | sha256sum | cut -d' ' -f1
+done | sha256sum | cut -d' ' -f1

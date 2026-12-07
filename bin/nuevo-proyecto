@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Crea un proyecto nuevo con Git y Spec Kit en el área de trabajo.
+set -euo pipefail
+p="${1:?Uso: nuevo-proyecto <nombre>}"
+[[ "$p" =~ ^[a-z0-9][a-z0-9-]*$ ]] || {
+    echo "❌ Nombre inválido: usa solo minúsculas, números y guiones."
+    exit 1
+}
+dir="$HOME/workspace-ia/proyectos/$p"
+[ -e "$dir" ] && { echo "❌ Ya existe: $dir"; exit 1; }
+
+mkdir -p "$dir/informes"
+cat > "$dir/IDEA.md" <<'IDEA'
+# Idea del proyecto
+
+## Objetivo
+(Qué problema resuelve y para quién)
+
+## Usuarios y roles
+
+## Funcionalidades principales
+
+## Restricciones técnicas
+(Stack, base de datos, dónde se desplegará)
+
+## Fuera del alcance
+IDEA
+
+cat > "$dir/.gitignore" <<'GI'
+.env
+node_modules/
+vendor/
+__pycache__/
+.venv/
+target/
+build/
+*.log
+.claude/settings.local.json
+GI
+
+agente "$p" bash -c '
+git init -q -b main
+git config user.name "Agente IA"
+git config user.email "agente@local"
+specify init --here --force --non-interactive --integration claude --script sh
+git add -A
+git commit -qm "Inicio del proyecto"
+'
+echo "✅ Proyecto '$p' creado en $dir"
+echo "   Siguiente: completa IDEA.md y luego ejecuta: agente $p"

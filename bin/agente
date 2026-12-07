@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Lanza Claude Code en un contenedor aislado para un proyecto.
+set -euo pipefail
+p="${1:?Uso: agente <proyecto> [comando...]}"
+shift
+base="$HOME/workspace-ia"
+dir="$base/proyectos/$p"
+mkdir -p "$dir" "$base/aprobaciones/$p"
+if [ $# -eq 0 ]; then
+  set -- claude
+  verificar-modelos || read -rp "Presiona Enter para continuar de todas formas, o Ctrl+C para cancelar... "
+fi
+nombre="agente-$p"; i=2
+while podman container exists "$nombre"; do nombre="agente-$p-$i"; i=$((i+1)); done
+tty=(-i); [ -t 0 ] && [ -t 1 ] && tty=(-it)
+exec podman run --rm "${tty[@]}" --userns=keep-id \
+  --name "$nombre" --shm-size=1g --init \
+  --env-file "${AGENTE_ENV:-$base/config/openrouter.env}" \
+  -e PATH=/home/dev/.claude/bin:/home/dev/.local/bin:/usr/local/bin:/usr/bin:/bin \
+  -v "$dir":/proyecto:z \
+  -v "$base/config/claude":/home/dev/.claude:z \
+  -v "$base/config/claude.json":/home/dev/.claude.json:z \
+  -v "$base/aprobaciones/$p":/aprobacion:ro,z \
+  agente-dev "$@"

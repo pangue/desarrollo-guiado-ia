@@ -1,0 +1,7 @@
+openrouter.env
+*.env
+!*.env.ejemplo
+__pycache__/
+node_modules/
+*.bak*
+*.respaldo*

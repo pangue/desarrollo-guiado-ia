@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Verifica que el plan actual coincida con el aprobado por el usuario.
+set -uo pipefail
+APROB=/aprobacion/aprobado.txt
+if [ ! -f "$APROB" ]; then
+    echo "❌ Sin aprobación: el usuario aún no aprueba este plan."
+    exit 1
+fi
+esperado=$(grep '^huella=' "$APROB" | cut -d= -f2)
+if ! actual=$(huella-plan /proyecto); then
+    echo "❌ No hay artefactos que verificar (specs/ o prototipo/)."
+    exit 1
+fi
+if [ "$actual" = "$esperado" ]; then
+    echo "✅ Aprobación válida (aprobado el $(grep '^fecha=' "$APROB" | cut -d= -f2))."
+    exit 0
+fi
+echo "❌ El plan cambió después de aprobado. Se requiere una nueva aprobación."
+exit 1

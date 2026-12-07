@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Revisión independiente del plan, probando modelos en orden hasta que uno responda.
+set -uo pipefail
+p="${1:?Uso: revisar <proyecto>}"
+dir="$HOME/workspace-ia/proyectos/$p"
+lista="$HOME/workspace-ia/config/modelos-revisor.txt"
+salida="$dir/informes/evaluacion-revisor.md"
+prompt="Lee tus instrucciones en /home/dev/.claude/agents/revisor.md y actúa como ese revisor en MODO A (revisión del plan). Revisa specs/ (spec.md, plan.md, tasks.md, data-model.md y contracts/), prototipo/, informes/revision-visual.md y el checklist en specs/*/checklists/calidad-requisitos.md punto por punto. Compara especialmente spec.md con data-model.md. Responde en español con: 1) veredicto APROBADO o RECHAZADO; 2) observaciones con evidencia (archivo y sección); 3) puntos del checklist no cumplidos; 4) riesgos residuales. No abras imágenes (PNG): revisa solo archivos de texto y código."
+
+prompt="$prompt No puedes ejecutar comandos ni pruebas: haz una revisión estática leyendo los archivos. Termina SIEMPRE con una línea exacta: VEREDICTO: APROBADO o VEREDICTO: RECHAZADO."
+mapfile -t modelos < <(grep -vE '^[[:space:]]*(#|$)' "$lista")
+for modelo in "${modelos[@]}"; do
+    echo "→ Revisando con $modelo (puede tardar varios minutos)..."
+    tmp=$(mktemp)
+    agente "$p" claude -p "$prompt" --model "$modelo" \
+        --disallowedTools "Write,Edit,Bash" --add-dir /home/dev/.claude/agents > "$tmp" 2>&1
+    codigo=$?
+    tr -d '\r' < "$tmp" | grep -vE "^(Claude Code doesn't recognize|\[claude-code:|Rate limited)" > "$tmp.limpio"
+    if [ $codigo -eq 0 ] && ! grep -q "API Error" "$tmp.limpio" && grep -qE "VEREDICTO: *(APROBADO|RECHAZADO)" "$tmp.limpio"; then
+        [ -f "$salida" ] && mv "$salida" "${salida%.md}-$(date +%Y%m%d-%H%M%S).md"
+        { echo "<!-- Revisor: $modelo | $(date '+%Y-%m-%d %H:%M') -->"; cat "$tmp.limpio"; } > "$salida"
+        sello="$HOME/workspace-ia/aprobaciones/$p/revisiones"; mkdir -p "$sello"
+        cp "$salida" "$sello/$(basename "${salida%.md}")-$(date +%Y%m%d-%H%M%S).md"
+        rm -f "$tmp" "$tmp.limpio"
+        echo "✅ Revisión completada con $modelo → informes/evaluacion-revisor.md"
+        exit 0
+    fi
+    if grep -q "free-models-per-day" "$tmp.limpio"; then
+        echo "❌ Se agotó la cuota diaria de modelos gratuitos de OpenRouter."
+        echo "   Todos los modelos :free comparten esa cuota. Reintenta cuando se reinicie."
+        rm -f "$tmp" "$tmp.limpio"; exit 2
+    fi
+    echo "   ✗ Falló: $(grep -m1 -oE 'API Error.*' "$tmp.limpio" || echo "respuesta incompleta, sin VEREDICTO")"
+    rm -f "$tmp" "$tmp.limpio"
+done
+echo "❌ Ningún modelo de la lista respondió. Reintenta más tarde."
+exit 1
